@@ -1,0 +1,35 @@
+title: Suspicious Child Process Spawned by Office Application
+id: 6d9b4d7c-2f8a-4e11-9c2a-1566a001b005
+status: stable
+description: Detects Microsoft Office applications spawning script interpreters or LOLBins, a strong indicator of weaponized phishing attachment execution.
+author: SOC Detection & Triage Lab
+date: 2026-12-25
+references:
+  - https://attack.mitre.org/techniques/T1566/001/
+tags:
+  - attack.initial_access
+  - attack.t1566.001
+  - attack.execution
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_parent:
+    ParentImage|endswith:
+      - '\WINWORD.EXE'
+      - '\EXCEL.EXE'
+      - '\POWERPNT.EXE'
+      - '\OUTLOOK.EXE'
+  selection_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+  condition: selection_parent and selection_child
+falsepositives:
+  - Approved enterprise Office add-ins executing helper scripts (rare; validate digitally signed paths)
+level: high

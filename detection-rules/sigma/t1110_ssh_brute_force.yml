@@ -1,0 +1,24 @@
+title: SSH Brute Force Followed by Successful Login
+id: 6d9b4d7c-2f8a-4e11-9c2a-1110a001b001
+status: stable
+description: Detects multiple failed SSH authentication attempts from a single source IP followed by a successful login or exceeding a brute-force threshold.
+author: SOC Detection & Triage Lab
+date: 2026-12-25
+references:
+  - https://attack.mitre.org/techniques/T1110/
+tags:
+  - attack.credential_access
+  - attack.t1110
+  - attack.t1110.001
+logsource:
+  product: linux
+  service: sshd
+detection:
+  selection_failed:
+    event_type: ssh_failed_login
+  condition: selection_failed | count() by src_ip >= 5
+  timeframe: 5m
+falsepositives:
+  - Automated monitoring or configuration management scripts with stale SSH keys
+  - Users mistyping passwords behind a shared corporate NAT gateway
+level: high

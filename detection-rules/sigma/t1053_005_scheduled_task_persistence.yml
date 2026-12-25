@@ -1,0 +1,42 @@
+title: Persistence via Scheduled Task or Registry Run Key
+id: 6d9b4d7c-2f8a-4e11-9c2a-1053a001b003
+status: stable
+description: Detects creation of scheduled tasks via schtasks.exe or modification of Windows Registry Run keys pointing to suspicious user-writable locations.
+author: SOC Detection & Triage Lab
+date: 2026-12-25
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+  - https://attack.mitre.org/techniques/T1547/001/
+tags:
+  - attack.persistence
+  - attack.t1053.005
+  - attack.t1547.001
+logsource:
+  product: windows
+  service: sysmon
+detection:
+  selection_schtask:
+    EventID: 1
+    Image|endswith: '\schtasks.exe'
+    CommandLine|contains|all:
+      - '/create'
+      - '/tr'
+    CommandLine|contains:
+      - '\AppData\'
+      - '\Temp\'
+      - '\Users\Public\'
+      - 'powershell'
+  selection_runkey:
+    EventID: 13
+    TargetObject|contains:
+      - '\CurrentVersion\Run\'
+      - '\CurrentVersion\RunOnce\'
+    Details|contains:
+      - '\AppData\'
+      - '\Temp\'
+      - '\Users\Public\'
+      - 'powershell'
+  condition: selection_schtask or selection_runkey
+falsepositives:
+  - Legitimate software updaters installing per-user autoruns from AppData
+level: high

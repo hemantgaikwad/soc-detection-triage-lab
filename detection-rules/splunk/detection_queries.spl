@@ -1,0 +1,48 @@
+// =============================================================================
+// SOC Detection & Triage Lab — Splunk SPL Detection Queries
+// Mapped to MITRE ATT&CK Techniques
+// =============================================================================
+
+// [T1110] SSH Brute Force (>= 5 failures in 5m, highlight if followed by success)
+index=linux sourcetype=linux_secure ("Failed password" OR "Accepted password")
+| rex field=_raw "(?<auth_status>Failed|Accepted) password for (invalid user )?(?<user>\S+) from (?<src_ip>\d+\.\d+\.\d+\.\d+)"
+| bucket _time span=5m
+| stats count(eval(auth_status="Failed")) as failed_attempts,
+        count(eval(auth_status="Accepted")) as success_logins,
+        values(user) as targeted_users,
+        earliest(_time) as first_seen, latest(_time) as last_seen
+        by _time, src_ip
+| where failed_attempts >= 5
+| eval severity=if(success_logins > 0, "CRITICAL", "HIGH")
+| table _time src_ip failed_attempts success_logins targeted_users severity
+
+// [T1059.001] Suspicious Encoded / Hidden PowerShell Execution (Sysmon Event ID 1)
+index=windows sourcetype=WinEventLog:Microsoft-Windows-Sysmon/Operational EventCode=1
+  (Image="*\\powershell.exe" OR Image="*\\pwsh.exe")
+  (CommandLine="*-enc*" OR CommandLine="*-encodedcommand*" OR CommandLine="*-w hidden*" OR CommandLine="*downloadstring*" OR CommandLine="*iex(*")
+  NOT (ParentImage="*\\IntuneWindowsAgent.exe" OR ParentImage="*\\ccmexec.exe")
+| table _time Computer User ParentImage Image CommandLine Hashes
+| sort -_time
+
+// [T1053.005 / T1547.001] Scheduled Task or Registry Run Key Persistence
+index=windows sourcetype=WinEventLog:Microsoft-Windows-Sysmon/Operational
+  ((EventCode=1 Image="*\\schtasks.exe" CommandLine="*/create*" CommandLine="*/tr*")
+   OR (EventCode=13 (TargetObject="*\\CurrentVersion\\Run\\*" OR TargetObject="*\\CurrentVersion\\RunOnce\\*")))
+  (CommandLine="*\\AppData\\*" OR CommandLine="*\\Temp\\*" OR CommandLine="*\\Users\\Public\\*" OR CommandLine="*powershell*"
+   OR Details="*\\AppData\\*" OR Details="*\\Temp\\*" OR Details="*\\Users\\Public\\*" OR Details="*powershell*")
+| eval technique=if(EventCode=1, "T1053.005 Scheduled Task", "T1547.001 Registry Run Key")
+| table _time Computer User technique Image TargetObject CommandLine Details
+
+// [T1003.001] Potential LSASS Memory Credential Dumping (Sysmon Event ID 10 / 1)
+index=windows sourcetype=WinEventLog:Microsoft-Windows-Sysmon/Operational
+  ((EventCode=10 TargetImage="*\\lsass.exe" GrantedAccess IN ("0x1010","0x1410","0x1FFFFF","0x1F3FFF"))
+   OR (EventCode=1 CommandLine="*comsvcs*" CommandLine="*MiniDump*"))
+  NOT (SourceImage="C:\\Windows\\System32\\MsMpEng.exe" OR SourceImage="C:\\Windows\\System32\\csrss.exe")
+| table _time Computer EventCode SourceImage TargetImage GrantedAccess CommandLine
+
+// [T1566.001] Office Application Spawning Script Interpreter / LOLBin
+index=windows sourcetype=WinEventLog:Microsoft-Windows-Sysmon/Operational EventCode=1
+  ParentImage IN ("*\\WINWORD.EXE","*\\EXCEL.EXE","*\\POWERPNT.EXE","*\\OUTLOOK.EXE")
+  Image IN ("*\\cmd.exe","*\\powershell.exe","*\\pwsh.exe","*\\wscript.exe","*\\cscript.exe","*\\mshta.exe","*\\rundll32.exe")
+| table _time Computer User ParentImage Image CommandLine
+| sort -_time

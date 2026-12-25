@@ -1,0 +1,59 @@
+// =============================================================================
+// SOC Detection & Triage Lab — Microsoft Sentinel KQL Detection Queries
+// Mapped to MITRE ATT&CK Techniques
+// =============================================================================
+
+// [T1110] SSH Brute Force with Optional Successful Compromise Detection
+Syslog
+| where TimeGenerated > ago(1h) and ProcessName == "sshd"
+| where SyslogMessage has_any ("Failed password", "Accepted password")
+| parse SyslogMessage with * "password for " * "from " SrcIP " port" *
+| extend IsFailed = iff(SyslogMessage has "Failed password", 1, 0),
+         IsSuccess = iff(SyslogMessage has "Accepted password", 1, 0)
+| summarize FailedAttempts = sum(IsFailed),
+            SuccessLogins = sum(IsSuccess),
+            FirstSeen = min(TimeGenerated),
+            LastSeen = max(TimeGenerated)
+            by SrcIP, bin(TimeGenerated, 5m)
+| where FailedAttempts >= 5
+| extend Severity = iff(SuccessLogins > 0, "Critical", "High")
+| project FirstSeen, LastSeen, SrcIP, FailedAttempts, SuccessLogins, Severity
+
+// [T1059.001] Suspicious Encoded / Hidden PowerShell Execution
+DeviceProcessEvents
+| where TimeGenerated > ago(24h)
+| where FileName in~ ("powershell.exe", "pwsh.exe")
+| where ProcessCommandLine has_any ("-enc", "-encodedcommand", "-w hidden", "downloadstring", "iex(")
+| where InitiatingProcessFileName !in~ ("IntuneWindowsAgent.exe", "ccmexec.exe")
+| project TimeGenerated, DeviceName, AccountName, InitiatingProcessFileName, FileName, ProcessCommandLine
+
+// [T1053.005 / T1547.001] Scheduled Task or Registry Run Key Persistence
+union
+(
+    DeviceProcessEvents
+    | where FileName =~ "schtasks.exe"
+    | where ProcessCommandLine has_all ("/create", "/tr")
+    | where ProcessCommandLine has_any (@"\AppData\", @"\Temp\", @"\Users\Public\", "powershell")
+    | extend Technique = "T1053.005 - Scheduled Task", Detail = ProcessCommandLine
+),
+(
+    DeviceRegistryEvents
+    | where RegistryKey has_any (@"\CurrentVersion\Run\", @"\CurrentVersion\RunOnce\")
+    | where RegistryValueData has_any (@"\AppData\", @"\Temp\", @"\Users\Public\", "powershell")
+    | extend Technique = "T1547.001 - Registry Run Key", Detail = strcat(RegistryKey, " = ", RegistryValueData)
+)
+| project TimeGenerated, DeviceName, AccountName, Technique, Detail
+
+// [T1003.001] Potential LSASS Credential Dumping
+DeviceProcessEvents
+| where TimeGenerated > ago(24h)
+| where (ProcessCommandLine has_all ("comsvcs", "MiniDump"))
+     or (ProcessCommandLine has_any ("sekurlsa", "procdump", "lsass.dmp"))
+| project TimeGenerated, DeviceName, AccountName, InitiatingProcessFileName, FileName, ProcessCommandLine
+
+// [T1566.001] Office Application Spawning Script Interpreter / LOLBin
+DeviceProcessEvents
+| where TimeGenerated > ago(24h)
+| where InitiatingProcessFileName in~ ("winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe")
+| where FileName in~ ("cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe")
+| project TimeGenerated, DeviceName, AccountName, InitiatingProcessFileName, FileName, ProcessCommandLine

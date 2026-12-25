@@ -1,0 +1,37 @@
+title: Potential LSASS Memory Credential Dumping
+id: 6d9b4d7c-2f8a-4e11-9c2a-1003a001b004
+status: stable
+description: Detects processes opening handles to lsass.exe with suspicious memory read access masks or invoking comsvcs.dll MiniDump / known dumping utilities.
+author: SOC Detection & Triage Lab
+date: 2026-12-25
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+tags:
+  - attack.credential_access
+  - attack.t1003.001
+logsource:
+  product: windows
+  service: sysmon
+detection:
+  selection_access:
+    EventID: 10
+    TargetImage|endswith: '\lsass.exe'
+    GrantedAccess|contains:
+      - '0x1010'
+      - '0x1410'
+      - '0x1FFFFF'
+      - '0x1F3FFF'
+  selection_comsvcs:
+    EventID: 1
+    CommandLine|contains|all:
+      - 'comsvcs'
+      - 'MiniDump'
+  filter_system:
+    SourceImage|startswith:
+      - 'C:\Windows\System32\MsMpEng.exe'
+      - 'C:\Program Files\Windows Defender\'
+      - 'C:\Windows\System32\csrss.exe'
+  condition: (selection_access or selection_comsvcs) and not filter_system
+falsepositives:
+  - Endpoint security agents and legitimate monitoring drivers (baseline and exclude signed paths)
+level: critical

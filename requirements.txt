@@ -1,0 +1,5 @@
+# Pure Python 3.10+ standard library only!
+# No third-party packages are required to run the detection engine, phishing analyzer, or tests.
+# Optional live enrichment uses environment variables:
+#   VIRUSTOTAL_API_KEY=<your_key>
+#   ABUSEIPDB_API_KEY=<your_key>

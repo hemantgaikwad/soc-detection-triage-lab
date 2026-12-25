@@ -1,0 +1,74 @@
+<!--
+  SOC Detection & Triage Lab — Custom Wazuh Local Rules
+  Place inside: /var/ossec/etc/rules/local_rules.xml
+  Validate with: /var/ossec/bin/wazuh-logtest
+-->
+<group name="soc_lab,custom_detections,">
+
+  <!-- [T1110] SSH Brute Force: 5+ failed attempts within 300 seconds -->
+  <rule id="100101" level="10" frequency="5" timeframe="300">
+    <if_matched_sid>5716</if_matched_sid>
+    <same_source_ip />
+    <description>SOC Lab: SSH brute force detected from $(srcip) (5+ failures in 5m)</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- [T1110] SSH Login Success immediately after Brute Force -->
+  <rule id="100102" level="14">
+    <if_sid>5715</if_sid>
+    <if_matched_sid>100101</if_matched_sid>
+    <same_source_ip />
+    <description>SOC Lab CRITICAL: Successful SSH login from $(srcip) after brute-force activity</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- [T1059.001] Suspicious Encoded / Hidden PowerShell (Sysmon Event ID 1) -->
+  <rule id="100110" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-w\s+hidden|-windowstyle\s+hidden|downloadstring|iex\(|invoke-expression)</field>
+    <description>SOC Lab: Suspicious encoded/hidden PowerShell execution on $(win.system.computer)</description>
+    <mitre>
+      <id>T1059.001</id>
+    </mitre>
+  </rule>
+
+  <!-- [T1053.005] Scheduled Task Persistence -->
+  <rule id="100120" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\schtasks\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)/create.*/tr.*(appdata|temp|users\\public|powershell)</field>
+    <description>SOC Lab: Suspicious scheduled task persistence created on $(win.system.computer)</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+  </rule>
+
+  <!-- [T1003.001] LSASS Memory Access (Sysmon Event ID 10) -->
+  <rule id="100130" level="15">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\lsass\.exe$</field>
+    <field name="win.eventdata.grantedAccess" type="pcre2">(?i)(0x1010|0x1410|0x1fffff|0x1f3fff)</field>
+    <description>SOC Lab CRITICAL: Potential LSASS credential dumping by $(win.eventdata.sourceImage)</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- [T1566.001] Office Application Spawning Script Interpreter -->
+  <rule id="100140" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\(winword|excel|powerpnt|outlook)\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32)\.exe$</field>
+    <description>SOC Lab: Suspicious child process $(win.eventdata.image) spawned by Office app $(win.eventdata.parentImage)</description>
+    <mitre>
+      <id>T1566.001</id>
+    </mitre>
+  </rule>
+
+</group>

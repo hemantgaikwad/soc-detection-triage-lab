@@ -1,0 +1,38 @@
+From: PayPal Security <alerts@paypa1-verify.example>
+Reply-To: support-desk@invoice-secure-portal.example
+To: aarav.sharma@company.example
+Subject: URGENT: Your corporate payment account is suspended =?utf-8?b?4oCU?=
+ verify immediately
+Date: Fri, 25 Dec 2026 09:10:03 +0000
+Authentication-Results: mx.company.example; spf=fail
+ smtp.mailfrom=paypa1-verify.example; dkim=fail
+ header.d=paypa1-verify.example; dmarc=fail action=quarantine
+Received: from mail-relay.paypa1-verify.example ([192.0.2.77]) by
+ mx.company.example with ESMTPS
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============3021371400241741313=="
+
+--===============3021371400241741313==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Dear Customer,
+
+Your account has been suspended due to unusual login activity.
+Please verify your password within 24 hours to avoid permanent termination:
+
+http://paypa1-verify.example/login?session=verify-9921
+Backup invoice portal: http://invoice-secure-portal.example/reset
+
+Thank you,
+Billing Security Team
+
+--===============3021371400241741313==
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Invoice_Q4_2026.pdf.docm"
+MIME-Version: 1.0
+
+UkVNIEJlbmlnbiBTT0MgTGFiIHNpbXVsYXRlZCBhdHRhY2htZW50IHBsYWNlaG9sZGVyCg==
+
+--===============3021371400241741313==--
